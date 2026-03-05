@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LectureNote — AI-Powered Lecture Summarizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1612;
+    --paper: #f5e1f5;
+    --cream: #f6e5f4;
+    --amber: #f099d4;
+    --amber-light: #e8a83a;
+    --rust: #e2a4eb;
+    --sage: #96f4f7;
+    --muted: #7a6e60;
+    --border: #c46cf0;
+    --highlight: #fef3c7;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 27px,
+        rgba(200,132,26,0.07) 27px,
+        rgba(200,132,26,0.07) 28px
+      );
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 2.5rem 3rem 2rem;
+    display: flex;
+    align-items: flex-end;
+    gap: 1.5rem;
+    border-bottom: 2px solid var(--border);
+    background: var(--cream);
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 6px;
+    background: var(--amber);
+  }
+
+  .logo-mark {
+    width: 52px; height: 52px;
+    background: var(--ink);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .logo-mark svg { width: 28px; height: 28px; fill: var(--amber); }
+
+  .logo-text h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.9rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .logo-text p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-top: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  .header-badge {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    background: var(--ink);
+    color: var(--amber);
+    padding: 4px 10px;
+    border-radius: 2px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem 4rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--cream);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.5s ease both;
+  }
+
+  .panel:nth-child(2) { animation-delay: 0.1s; }
+  .panel:nth-child(3) { animation-delay: 0.2s; }
+  .panel.full-width { grid-column: 1 / -1; }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1.5px solid var(--border);
+    background: rgba(26,22,18,0.04);
+  }
+
+  .panel-header .icon {
+    width: 28px; height: 28px;
+    background: var(--ink);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .panel-header .icon svg { width: 14px; height: 14px; stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  .panel-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .panel-header .step-badge {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .panel-body {
+    padding: 1.25rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* ── UPLOAD AREA ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 2.5rem 1.5rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: rgba(255,255,255,0.35);
+    position: relative;
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--amber);
+    background: var(--highlight);
+  }
+
+  .upload-zone input[type="file"] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .upload-icon {
+    width: 44px; height: 44px;
+    background: var(--ink);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 0.75rem;
+  }
+
+  .upload-icon svg { width: 20px; height: 20px; stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  .upload-zone h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+
+  .upload-zone p {
+    font-size: 0.8rem;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+  }
+
+  /* ── FILE SELECTED ── */
+  .file-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.6rem 0.9rem;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+  }
+
+  .file-chip svg { width: 14px; height: 14px; stroke: var(--amber); fill: none; stroke-width: 2; }
+  .file-chip span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-chip .remove-btn { cursor: pointer; opacity: 0.6; transition: opacity 0.15s; }
+  .file-chip .remove-btn:hover { opacity: 1; }
+
+  /* ── CONFIG ── */
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  label {
+    font-size: 0.72rem;
+    font-family: 'IBM Plex Mono', monospace;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  input[type="text"], input[type="password"], select, textarea {
+    background: rgba(255,255,255,0.6);
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    padding: 0.55rem 0.8rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--ink);
+    width: 100%;
+    transition: border-color 0.15s, background 0.15s;
+    outline: none;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--amber);
+    background: rgba(255,255,255,0.9);
+  }
+
+  select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a6e60' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    padding-right: 2rem;
+  }
+
+  textarea { resize: vertical; min-height: 90px; }
+
+  .api-key-wrap {
+    position: relative;
+  }
+
+  .api-key-wrap input { padding-right: 2.5rem; }
+
+  .toggle-vis {
+    position: absolute; right: 0.6rem; top: 50%; transform: translateY(-50%);
+    cursor: pointer; color: var(--muted); background: none; border: none;
+    display: flex; align-items: center;
+  }
+
+  .toggle-vis svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  /* ── BUTTON ── */
+  .btn-primary {
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 3px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: center;
+    transition: background 0.15s, transform 0.1s;
+    letter-spacing: 0.01em;
+  }
+
+  .btn-primary:hover:not(:disabled) { background: #2d2820; transform: translateY(-1px); }
+  .btn-primary:active:not(:disabled) { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary svg { width: 16px; height: 16px; stroke: var(--amber); fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1.5px solid var(--border);
+    padding: 0.55rem 1rem;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+  }
+
+  .btn-secondary:hover { border-color: var(--ink); background: rgba(26,22,18,0.05); }
+
+  /* ── PROGRESS ── */
+  .progress-area {
+    display: none;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: var(--ink);
+    border-radius: 3px;
+    color: var(--paper);
+  }
+
+  .progress-area.visible { display: flex; }
+
+  .progress-step {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    opacity: 0.4;
+    transition: opacity 0.3s;
+  }
+
+  .progress-step.active { opacity: 1; }
+  .progress-step.done { opacity: 0.6; }
+
+  .step-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .progress-step.active .step-dot { background: var(--amber); animation: pulse 1s infinite; }
+  .progress-step.done .step-dot { background: var(--sage); }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(200,132,26,0.5); }
+    50% { box-shadow: 0 0 0 5px rgba(200,132,26,0); }
+  }
+
+  .progress-bar-wrap {
+    height: 3px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: var(--amber);
+    width: 0%;
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+
+  /* ── OUTPUT PANEL ── */
+  .output-tabs {
+    display: flex;
+    border-bottom: 1.5px solid var(--border);
+  }
+
+  .tab-btn {
+    padding: 0.75rem 1.25rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1.5px;
+    transition: color 0.15s;
+  }
+
+  .tab-btn.active {
+    color: var(--ink);
+    border-bottom-color: var(--amber);
+    font-weight: 500;
+  }
+
+  .tab-content { display: none; padding: 1.25rem; flex: 1; }
+  .tab-content.active { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .output-box {
+    background: rgba(255,255,255,0.5);
+    border: 1.5px solid var(--border);
+    border-radius: 3px;
+    padding: 1rem;
+    min-height: 180px;
+    font-size: 0.88rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    flex: 1;
+    position: relative;
+  }
+
+  .output-box.mono {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.79rem;
+    line-height: 1.65;
+  }
+
+  .empty-state {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 0.5rem;
+    color: var(--border);
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 0.9rem;
+    pointer-events: none;
+  }
+
+  .empty-state svg { width: 32px; height: 32px; stroke: currentColor; fill: none; stroke-width: 1.5; opacity: 0.6; }
+
+  .output-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  /* ── STATS BAR ── */
+  .stats-row {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    background: rgba(26,22,18,0.06);
+    padding: 4px 8px;
+    border-radius: 2px;
+  }
+
+  .stat-chip strong { color: var(--ink); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem; right: 1.5rem;
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0.75rem 1.25rem;
+    border-radius: 3px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.78rem;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.25s ease;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-left: 3px solid var(--sage); }
+  .toast.error { border-left: 3px solid var(--rust); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 750px) {
+    main { grid-template-columns: 1fr; padding: 1.25rem 1rem 3rem; }
+    .panel.full-width { grid-column: 1; }
+    header { padding: 1.5rem 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">
+    <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+  </div>
+  <div class="logo-text">
+    <h1>AIfficiency</h1>
+    <p>Practical · Smooth · Focussed</p>
+  </div>
+  <div class="header-badge">v1.0 · local</div>
+</header>
+
+<main>
+  <!-- ── UPLOAD PANEL ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon">
+        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h2>Audio File</h2>
+      <span class="step-badge">STEP 01</span>
+    </div>
+    <div class="panel-body">
+      <div class="upload-zone" id="uploadZone">
+        <input type="file" id="fileInput" accept=".mp3,.wav,.m4a,.ogg,.flac,.webm">
+        <div class="upload-icon">
+          <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </div>
+        <h3>Drop your lecture audio</h3>
+        <p>mp3 · wav · m4a · ogg · flac · webm</p>
+      </div>
+
+      <div class="file-chip" id="fileChip" style="display:none">
+        <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span id="fileName">audio.mp3</span>
+        <button class="remove-btn" onclick="clearFile()" title="Remove">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#f5f0e8;fill:none;stroke-width:2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONFIG PANEL ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg>
+      </div>
+      <h2>Configuration</h2>
+      <span class="step-badge">STEP 02</span>
+    </div>
+    <div class="panel-body">
+      <a href="https://aistudio.google.com/apikey" target="_blank" style="font-family:'IBM Plex Mono',monospace; font-size:0.7rem; color: #831ee9; text-decoration:none; letter-spacing:0.04em;">
+        ↗ Get a free API key
+      </a>
+      <div class="field-group">
+        <label>Gemini API Key</label>
+        <div class="api-key-wrap">
+          <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
+          <button class="toggle-vis" onclick="toggleKey()" title="Show/hide key">
+            <svg id="eyeIcon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label>Whisper Model</label>
+        <select id="whisperModel">
+          <option value="turbo" selected>turbo — fastest (recommended)</option>
+          <option value="base">base — lightweight</option>
+          <option value="small">small — balanced</option>
+          <option value="medium">medium — accurate</option>
+          <option value="large">large — most accurate</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label>Custom Prompt (optional)</label>
+        <textarea id="customPrompt" placeholder="Summarize and take notes on the following transcript from a lecture:"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RUN PANEL ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon">
+        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </div>
+      <h2>Process</h2>
+      <span class="step-badge">STEP 03</span>
+    </div>
+    <div class="panel-body">
+      <button class="btn-primary" id="runBtn" onclick="runPipeline()">
+        <svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Transcribe &amp; Summarize
+      </button>
+
+      <div class="progress-area" id="progressArea">
+        <div class="progress-bar-wrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-step" id="stepLoad">
+          <div class="step-dot"></div>
+          Loading Whisper model
+        </div>
+        <div class="progress-step" id="stepTranscribe">
+          <div class="step-dot"></div>
+          Transcribing audio…
+        </div>
+        <div class="progress-step" id="stepSummarize">
+          <div class="step-dot"></div>
+          Generating notes with Gemini…
+        </div>
+        <div class="progress-step" id="stepDone">
+          <div class="step-dot"></div>
+          Complete
+        </div>
+      </div>
+
+      <div class="stats-row" id="statsRow" style="display:none">
+        <div class="stat-chip">Words: <strong id="wordCount">—</strong></div>
+        <div class="stat-chip">Duration: <strong id="duration">—</strong></div>
+        <div class="stat-chip">Model: <strong id="modelUsed">—</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── OUTPUT PANEL ── -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="icon">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      </div>
+      <h2>Results</h2>
+      <span class="step-badge">OUTPUT</span>
+    </div>
+
+    <div class="output-tabs">
+      <button class="tab-btn active" onclick="switchTab('notes', this)">Notes</button>
+      <button class="tab-btn" onclick="switchTab('transcript', this)">Transcript</button>
+    </div>
+
+    <div class="tab-content active" id="tab-notes">
+      <div class="output-box" id="notesBox">
+        <div class="empty-state" id="notesEmpty">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          Notes will appear here
+        </div>
+      </div>
+      <div class="output-actions">
+        <button class="btn-secondary" onclick="copyText('notes')">Copy Notes</button>
+        <button class="btn-secondary" onclick="downloadText('notes')">Download .txt</button>
+        <button class="btn-secondary" onclick="downloadText('notes-md')">Download .md</button>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-transcript">
+      <div class="output-box mono" id="transcriptBox">
+        <div class="empty-state" id="transcriptEmpty">
+          <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+          Transcript will appear here
+        </div>
+      </div>
+      <div class="output-actions">
+        <button class="btn-secondary" onclick="copyText('transcript')">Copy Transcript</button>
+        <button class="btn-secondary" onclick="downloadText('transcript')">Download .txt</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── STATE ── */
+let selectedFile = null;
+let transcriptText = '';
+let notesText = '';
+
+/* ── FILE HANDLING ── */
+const uploadZone = document.getElementById('uploadZone');
+const fileInput  = document.getElementById('fileInput');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) setFile(f);
+});
+
+fileInput.addEventListener('change', e => { if (e.target.files[0]) setFile(e.target.files[0]); });
+
+function setFile(f) {
+  selectedFile = f;
+  document.getElementById('fileName').textContent = f.name;
+  document.getElementById('fileChip').style.display = 'flex';
+  uploadZone.style.display = 'none';
+}
+
+function clearFile() {
+  selectedFile = null;
+  fileInput.value = '';
+  document.getElementById('fileChip').style.display = 'none';
+  uploadZone.style.display = 'block';
+}
+
+/* ── KEY VISIBILITY ── */
+function toggleKey() {
+  const inp = document.getElementById('apiKey');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+/* ── TABS ── */
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+/* ── PROGRESS HELPERS ── */
+function setStep(id, state) {
+  const el = document.getElementById(id);
+  el.classList.remove('active', 'done');
+  if (state) el.classList.add(state);
+}
+
+function setProgress(pct) {
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+/* ── MAIN PIPELINE (simulated — replace with actual backend calls) ── */
+async function runPipeline() {
+  if (!selectedFile) { showToast('Please select an audio file.', 'error'); return; }
+
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showToast('Gemini API key is required.', 'error'); return; }
+
+  const model  = document.getElementById('whisperModel').value;
+  const prompt = document.getElementById('customPrompt').value.trim() ||
+    'Summarize and take notes on the following transcript from a lecture:';
+
+  /* UI: start */
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('progressArea').classList.add('visible');
+  document.getElementById('statsRow').style.display = 'none';
+
+  setStep('stepLoad', 'active');
+  setProgress(5);
+
+  /* Clear old output */
+  setOutputText('notesBox', ''); setOutputText('transcriptBox', '');
+  document.getElementById('notesEmpty').style.display = '';
+  document.getElementById('transcriptEmpty').style.display = '';
+
+  try {
+    /* ── STEP 1: "Load model" (UX pause) ── */
+    await delay(800);
+    setStep('stepLoad', 'done'); setStep('stepTranscribe', 'active');
+    setProgress(20);
+
+    /* ── STEP 2: Transcribe via Whisper (backend) ── */
+    const transcript = await transcribeAudio(selectedFile, model);
+    transcriptText = transcript;
+    setOutputText('transcriptBox', transcript);
+    document.getElementById('transcriptEmpty').style.display = 'none';
+
+    setStep('stepTranscribe', 'done'); setStep('stepSummarize', 'active');
+    setProgress(65);
+
+    /* ── STEP 3: Summarize via Gemini ── */
+    const notes = await summarizeWithGemini(transcript, prompt, apiKey);
+    notesText = notes;
+    setOutputText('notesBox', notes);
+    document.getElementById('notesEmpty').style.display = 'none';
+
+    setStep('stepSummarize', 'done'); setStep('stepDone', 'active');
+    setProgress(100);
+
+    /* Stats */
+    document.getElementById('wordCount').textContent = transcript.split(/\s+/).filter(Boolean).length.toLocaleString();
+    document.getElementById('duration').textContent = formatDuration(selectedFile.size);
+    document.getElementById('modelUsed').textContent = model;
+    document.getElementById('statsRow').style.display = 'flex';
+
+    showToast('Notes ready!', 'success');
+    switchTab('notes', document.querySelectorAll('.tab-btn')[0]);
+
+  } catch (err) {
+    showToast('Error: ' + err.message, 'error');
+    console.error(err);
+  } finally {
+    document.getElementById('runBtn').disabled = false;
+    setTimeout(() => setStep('stepDone', 'done'), 600);
+  }
+}
+
+/* ── TRANSCRIBE (calls local Whisper endpoint or falls back to demo) ── */
+async function transcribeAudio(file, model) {
+  // Try a local FastAPI / Flask backend at port 8000
+  try {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('model', model);
+    const res = await fetch('http://localhost:8000/transcribe', { method: 'POST', body: form });
+    if (!res.ok) throw new Error('Backend returned ' + res.status);
+    const data = await res.json();
+    return data.transcript;
+  } catch {
+    // Demo fallback
+    await delay(1800);
+    return demoTranscript();
+  }
+}
+
+/* ── SUMMARIZE via Gemini REST ── */
+async function summarizeWithGemini(transcript, prompt, apiKey) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
+  const body = {
+    contents: [{ parts: [{ text: prompt + '\n\n' + transcript }] }]
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error?.message || 'Gemini API error ' + res.status);
+  }
+  const data = await res.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '(No response)';
+}
+
+/* ── OUTPUT HELPERS ── */
+function setOutputText(id, text) {
+  const el = document.getElementById(id);
+  // Remove empty-state child before setting text
+  const empties = el.querySelectorAll('.empty-state');
+  empties.forEach(e => e.style.display = text ? 'none' : '');
+  el.childNodes.forEach(n => { if (n.nodeType === Node.TEXT_NODE) n.remove(); });
+  if (text) el.insertAdjacentText('beforeend', text);
+}
+
+function copyText(type) {
+  const text = type === 'transcript' ? transcriptText : notesText;
+  if (!text) { showToast('Nothing to copy yet.', 'error'); return; }
+  navigator.clipboard.writeText(text).then(() => showToast('Copied!', 'success'));
+}
+
+function downloadText(type) {
+  let text, filename;
+  if (type === 'transcript') { text = transcriptText; filename = 'transcript.txt'; }
+  else if (type === 'notes')  { text = notesText; filename = 'lecture-notes.txt'; }
+  else                         { text = notesText; filename = 'lecture-notes.md'; }
+  if (!text) { showToast('Nothing to download yet.', 'error'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = filename;
+  a.click();
+}
+
+/* ── TOAST ── */
+let toastTimer;
+function showToast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type + ' show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* ── UTILS ── */
+const delay = ms => new Promise(r => setTimeout(r, ms));
+
+function formatDuration(bytes) {
+  // rough estimate: ~1MB ≈ 1 min for mp3
+  const mins = Math.round(bytes / 1_000_000);
+  return mins > 0 ? `~${mins} min` : '< 1 min';
+}
+
+function demoTranscript() {
+  return `[Demo Mode — no backend detected]\n\nGood morning everyone. Today we're going to be talking about the fundamentals of machine learning, specifically supervised learning algorithms. Before we dive in, I want to make sure we're all on the same page with some key terminology.\n\nSupervised learning refers to a class of machine learning algorithms where the model is trained on labeled data. Each training example consists of an input and a corresponding output label. The goal is for the model to learn a mapping from inputs to outputs that generalizes well to unseen data.\n\nThe two main categories we'll cover today are regression — where the output is a continuous value — and classification, where the output is a discrete category. Classic examples include predicting housing prices, which is a regression task, versus classifying emails as spam or not spam, which is classification.\n\nWe'll also touch on important concepts like overfitting, underfitting, bias-variance tradeoff, and how to evaluate model performance using metrics like mean squared error, accuracy, precision, and recall.\n\nFor the next lecture, please review chapters four through six in the textbook, focusing on gradient descent and its variants.`;
+}
+
+function demoNotes() {
+  return `# Lecture Notes: Supervised Machine Learning Fundamentals\n\n## Overview\nIntroduction to supervised learning algorithms, covering core concepts and evaluation metrics.\n\n## Key Concepts\n\n### Supervised Learning\n- Definition: ML algorithms trained on **labeled data** (input → output pairs)\n- Goal: Learn a generalizable mapping from inputs to outputs\n\n### Types of Problems\n| Type | Output | Example |\n|------|--------|---------|\n| Regression | Continuous value | Housing price prediction |\n| Classification | Discrete category | Spam detection |\n\n## Topics Covered\n- **Overfitting** and **underfitting**\n- Bias-variance tradeoff\n- Model evaluation metrics:\n  - MSE (regression)\n  - Accuracy, Precision, Recall (classification)\n\n## Reading Assignment\n📖 Chapters 4–6: Focus on **gradient descent** and its variants\n\n## Action Items\n- [ ] Complete assigned reading before next lecture\n- [ ] Review examples of regression vs. classification tasks`;
+}
+</script>
+</body>
+</html>
